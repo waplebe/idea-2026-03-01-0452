@@ -1,0 +1,293 @@
+---FILE: README.md
+# Simple Task Manager API
+
+**Description:**
+
+This project provides a simple RESTful API for managing tasks. It allows users to create, read, update, and delete tasks. The frontend provides a basic interface for interacting with the API.
+
+**Why it's useful:**
+
+A task manager is a fundamental tool for productivity. This API provides a foundation for building more complex task management applications or integrating task management functionality into existing systems.
+
+**Installation:**
+
+1.  **Clone the repository:**
+    ```bash
+    git clone https://github.com/your-username/simple-task-manager.git
+    cd simple-task-manager
+    ```
+
+2.  **Set up the backend:**
+    ```bash
+    pip install -r requirements.txt
+    ```
+
+3.  **Set up the frontend:**
+    ```bash
+    npm install
+    npm start
+    ```
+
+4.  **Set up environment variables:**
+    Create a `.env` file in the root directory and populate it with the following:
+    ```
+    DATABASE_URL=sqlite:///tasks.db
+    ```
+
+**Running the application:**
+
+1.  **Backend:**
+    ```bash
+    python app.py
+    ```
+
+2.  **Frontend:**
+    The frontend should automatically start after installing dependencies.  It will typically open in your default web browser at `http://localhost:5000`.
+
+**API Endpoints:**
+
+*   `GET /tasks`: Retrieves all tasks.
+*   `GET /tasks/{id}`: Retrieves a specific task by ID.
+*   `POST /tasks`: Creates a new task.  Request body should be a JSON object with `title` and `description` fields.
+*   `PUT /tasks/{id}`: Updates an existing task. Request body should be a JSON object with the fields to update.
+*   `DELETE /tasks/{id}`: Deletes a task by ID.
+
+**Example Usage:**
+
+*   **Create a task:**
+    `POST /tasks`
+    Request Body:
+    ```json
+    {
+      "title": "Grocery Shopping",
+      "description": "Buy milk, eggs, and bread"
+    }
+    ```
+    Response:
+    ```json
+    {
+      "id": 1,
+      "title": "Grocery Shopping",
+      "description": "Buy milk, eggs, and bread",
+      "completed": false
+    }
+    ```
+
+*   **Get all tasks:**
+    `GET /tasks`
+    Response:
+    ```json
+    [
+      {
+        "id": 1,
+        "title": "Grocery Shopping",
+        "description": "Buy milk, eggs, and bread",
+        "completed": false
+      }
+    ]
+    ```
+
+**Dependencies:**
+
+*   Python 3.7+
+*   Flask
+*   requests
+*   sqlite3
+
+**License:**
+
+MIT License
+
+---FILE: app.py
+from flask import Flask, jsonify, request
+from flask_cors import CORS
+import sqlite3
+import os
+
+app = Flask(__name__)
+CORS(app)
+
+DATABASE_URL = os.environ.get('DATABASE_URL', 'sqlite:///tasks.db')
+
+def get_db_connection():
+    conn = sqlite3.connect(DATABASE_URL)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+@app.route('/tasks', methods=['GET'])
+def get_tasks():
+    conn = get_db_connection()
+    tasks = conn.execute('SELECT * FROM tasks').fetchall()
+    conn.close()
+    return jsonify([dict(task) for task in tasks])
+
+@app.route('/tasks/<int:id>', methods=['GET'])
+def get_task(id):
+    conn = get_db_connection()
+    task = conn.execute('SELECT * FROM tasks WHERE id = ?', (id,)).fetchone()
+    conn.close()
+    if task is None:
+        return jsonify({'message': 'Task not found'}), 404
+    return jsonify(dict(task))
+
+@app.route('/tasks', methods=['POST'])
+def create_task():
+    data = request.get_json()
+    title = data.get('title')
+    description = data.get('description')
+
+    if not title:
+        return jsonify({'message': 'Title is required'}), 400
+
+    conn = get_db_connection()
+    conn.execute('INSERT INTO tasks (title, description, completed) VALUES (?, ?, ?)', (title, description, False))
+    conn.commit()
+    task_id = conn.execute('SELECT last_insert_rowid()').fetchone()[0]
+    conn.close()
+
+    return jsonify({'id': task_id, 'title': title, 'description': description, 'completed': False}), 201
+
+@app.route('/tasks/<int:id>', methods=['PUT'])
+def update_task(id):
+    data = request.get_json()
+    title = data.get('title')
+    description = data.get('description')
+    completed = data.get('completed')
+
+    conn = get_db_connection()
+    conn.execute('UPDATE tasks SET title = ?, description = ?, completed = ? WHERE id = ?', (title, description, completed, id))
+    conn.commit()
+    conn.close()
+
+    return jsonify({'id': id, 'title': title, 'description': description, 'completed': completed})
+
+@app.route('/tasks/<int:id>', methods=['DELETE'])
+def delete_task(id):
+    conn = get_db_connection()
+    conn.execute('DELETE FROM tasks WHERE id = ?', (id,))
+    conn.commit()
+    conn.close()
+
+    return jsonify({'message': 'Task deleted'})
+
+if __name__ == '__main__':
+    app.run(debug=True)
+---FILE: requirements.txt
+Flask
+Flask-CORS
+requests
+sqlite3
+---FILE: .gitignore
+__pycache__
+*.pyc
+*.pyo
+*.swp
+.env
+.env.example
+venv/
+docs/
+*~
+---FILE: .env.example
+DATABASE_URL=sqlite:///tasks.db
+---FILE: index.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Task Manager</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <h1>Simple Task Manager</h1>
+
+    <button id="newTaskButton">Add New Task</button>
+
+    <div id="taskList">
+        <!-- Tasks will be displayed here -->
+    </div>
+
+    <script src="scripts.js"></script>
+</body>
+</html>
+---FILE: styles.css
+body {
+    font-family: sans-serif;
+    margin: 20px;
+}
+
+h1 {
+    text-align: center;
+}
+
+#taskList {
+    margin-top: 20px;
+}
+
+.task {
+    border: 1px solid #ccc;
+    padding: 10px;
+    margin-bottom: 10px;
+}
+
+.completed {
+    text-decoration: line-through;
+    color: #888;
+}
+---FILE: scripts.js
+document.addEventListener('DOMContentLoaded', function() {
+    const newTaskButton = document.getElementById('newTaskButton');
+    const taskList = document.getElementById('taskList');
+
+    // Fetch tasks from the API
+    fetch('/tasks')
+        .then(response => response.json())
+        .then(tasks => {
+            taskList.innerHTML = ''; // Clear existing tasks
+            tasks.forEach(task => {
+                const taskElement = document.createElement('div');
+                taskElement.classList.add('task');
+                if (task.completed) {
+                    taskElement.classList.add('completed');
+                }
+                taskElement.innerHTML = `
+                    <span>${task.title}</span>
+                    <p>${task.description}</p>
+                    <button class="complete-button" data-id="${task.id}">Complete</button>
+                    <button class="delete-button" data-id="${task.id}">Delete</button>
+                `;
+                taskList.appendChild(taskElement);
+            });
+        })
+        .catch(error => console.error('Error fetching tasks:', error));
+
+    // Add new task
+    newTaskButton.addEventListener('click', () => {
+        const title = prompt('Enter task title:');
+        const description = prompt('Enter task description:');
+
+        if (title && description) {
+            fetch('/tasks', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ title, description })
+            })
+            .then(response => response.json())
+            .then(task => {
+                alert('Task created: ' + task.id);
+                // Refresh task list
+                fetch('/tasks')
+                    .then(response => response.json())
+                    .then(tasks => {
+                        taskList.innerHTML = '';
+                        tasks.forEach(t => {
+                            const taskElement = document.createElement('div');
+                            taskElement.classList.add('task');
+                            if (t.completed) {
+                                taskElement.classList.add('completed');
+                            }
+                            taskElement.innerHTML = `
+                                <span>${t.title}</span>
+                                <
